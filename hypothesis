@@ -1,0 +1,60 @@
+HYPOTHESIS
+NMN|CART|AB25 - Free unlocked item when users reach $200 + Free shipping progress bar + Gift box
+If we add an automatic “Free Item Unlocked” popup that appears once the cart reaches $200 sends users to the clearance collection to choose their free item,keep free shipping progress bar sharing the same bar when users reach free shipping value, and create other custom progress bar we expect to increase average order value and final conversion rate.
+
+This will happen because users gain a clear and timely reward once they hit the threshold, feel in control by selecting their own free item, and are guided step by step to claim the offer, which encourages completion of the purchase instead of leaving the flow.
+
+This ab test will happen into mini cart section for nominalx.com.
+
+Countries where we will run this ab test (varify setup): EUA, Canada or UK
+
+DETAILS
+1) To reach free shipping:
+Deppends on the country, value change according the country/currency:
+-The minimum for US is $75 USD.
+-The minimum for Canada is $160 CAD.
+-Luckily, the UK always gets free shipping, so theirs can just say free shipping from the beginning to incentivize them.
+
+DESIGN: Complete shipping progress bar until free shipping phase (@shipping-progress-bar-2.svg)
+
+2) To reach +1 free item 
+Cart value reach $200 (independtly of the country)
+
+DESIGN: Complete shipping progress bar totally (@shipping-progress-bar-complete.svg)
+
+After complete you will wait 0.5s and display the modal content:
+
+Modal content
+a. Headline: Free Item Unlocked 🎁
+b. Sub-headline: You’ve just unlocked a free item from our Clearance section.
+c. Supporting text: Pick any item from the Clearance collection and it will be free at checkout.
+d. CTA (Primary): Go pick your free item (url: https://nominalx.com/collections/sale/women)
+e. Secondary action (optional): Continue shopping
+
+DESIGN: @pick-your-product
+
+Logic:
+-Add an automatic cart-value trigger that activates when the cart reaches $200.
+-Display a modal popup immediately after the $200 threshold is reached.
+
+3) To reach gift box (progress bar with 4 steps more at the top) 
+When user add 4 products you will complete the gift box progress bar and add gift box into the cart.
+
+Inspire on @gift-box-progress-bar.js, we already created this as a separated ab test before.
+
+Importat note: Now we just have 3 steps instead of 4, and we're using a text instead of icon for last step (check imagem @box-progress-bar-4.svg)
+
+STEPS DESIGN
+-no itens added: @box-progress-bar-0.svg
+-1 item added: @box-progress-bar-1.svg
+-2 item added: @box-progress-bar-2.svg
+-3 item added: @box-progress-bar-3.svg
+-+4 item added: @box-progress-bar-4.svg
+
+Each time a product is added to the cart we will update.
+
+NOTE: We wont update the progress bar with giftbox if user add custom name nacklace (check @gift-box-progress-bar.js logic)
+
+Keep both 2 progress bar separated:
+-free shipping (used for shipping + free item)
+-gift box 
