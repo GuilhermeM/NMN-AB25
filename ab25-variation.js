@@ -176,10 +176,12 @@
       /* ===== Shipping + Free Gift Progress Bar ===== */
       '.eg-shipping-bar { padding: 10px 16px 12px !important; background: #F4F4F4 !important; margin: 0 !important; }' +
       '.eg-shipping-text { display: flex !important; justify-content: space-between !important; align-items: flex-start !important; margin-bottom: 6px !important; font-family: AktivGrotesk-Regular, sans-serif !important; font-size: 10px !important; line-height: 140% !important; }' +
-      '.eg-shipping-text-left { color: #1C1B1B !important; font-size: 12px !important; line-height: 140% !important; max-width: 48% !important; }' +
+      '.eg-shipping-text-left { color: #1C1B1B !important; font-size: 10px !important; line-height: 140% !important; max-width: 48% !important; }' +
+      '.eg-shipping-text-left strong { font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
+      '.eg-shipping-text-left .eg-amount { color: #333333 !important; font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
       '.eg-shipping-text-right { color: #1C1B1B !important; text-align: right !important; font-size: 10px !important; line-height: 140% !important; max-width: 58% !important; }' +
-      '.eg-shipping-text strong { font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
-      '.eg-shipping-text .eg-amount { color: #333333 !important; font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
+      '.eg-shipping-text-right strong { font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
+      '.eg-shipping-text-right .eg-amount { color: #333333 !important; font-family: AktivGrotesk-Medium, sans-serif !important; font-weight: 600 !important; font-size: 10px !important; }' +
       '.eg-shipping-track { position: relative !important; width: 100% !important; height: 24px !important; border-radius: 12px !important; background: #FFFFFF !important; border: 1px dashed rgba(28,27,27,0.4) !important; overflow: visible !important; }' +
       '.eg-shipping-fill { position: absolute !important; top: -1px !important; left: -1px !important; height: calc(100% + 2px) !important; border-radius: 12px !important; background: #54684E !important; transition: width 0.4s ease; min-width: 0 !important; border: 1px solid #54684E !important; }' +
       '.eg-shipping-icon { position: absolute !important; top: 50% !important; transform: translate(-50%, -50%) !important; z-index: 2 !important; display: flex !important; align-items: center !important; justify-content: center !important; }' +
@@ -236,7 +238,7 @@
             '<div class="eg-gift-step eg-gift-step-first" data-step="1"><span class="eg-gift-step-label">1 item</span></div>' +
             '<div class="eg-gift-step" data-step="2"><span class="eg-gift-step-label">2 items</span></div>' +
             '<div class="eg-gift-step" data-step="3"><span class="eg-gift-step-label">3 items</span></div>' +
-            '<div class="eg-gift-step eg-gift-step-last" data-step="4"><span class="eg-gift-step-last-text">Limited Edition Ramadan Box</span></div>' +
+            '<div class="eg-gift-step eg-gift-step-last" data-step="4"><span class="eg-gift-step-last-text">Limited Edition<br>Ramadan Box</span></div>' +
           '</div>' +
         '</div>';
     }
@@ -348,7 +350,7 @@
         textLeft.innerHTML = '<strong>Free Shipping Unlocked!</strong>';
       } else {
         var shippingRemaining = Math.ceil(thresholds.shipping - cartValue);
-        textLeft.innerHTML = '<span class="eg-amount">' + thresholds.symbol + shippingRemaining + thresholds.suffix + '</span> till <strong>Free Shipping!</strong>';
+        textLeft.innerHTML = '<span class="eg-amount">' + thresholds.symbol + shippingRemaining + thresholds.suffix + '</span> away from <strong>Free Shipping!</strong>';
       }
 
       if (giftReached) {
