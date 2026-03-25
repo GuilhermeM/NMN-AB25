@@ -1,3 +1,5 @@
+console.log("ok");
+
 (function () {
   try {
     /* ============================================================
@@ -345,19 +347,19 @@
       // Text updates
       if (thresholds.freeShipping) {
         // UK: always free shipping
-        textLeft.innerHTML = '<strong>Free Shipping Unlocked!</strong>';
+        textLeft.innerHTML = '<strong>Free Shipping Unlocked</strong>';
       } else if (shippingReached) {
-        textLeft.innerHTML = '<strong>Free Shipping Unlocked!</strong>';
+        textLeft.innerHTML = '<strong>Free Shipping Unlocked</strong>';
       } else {
         var shippingRemaining = Math.ceil(thresholds.shipping - cartValue);
-        textLeft.innerHTML = '<span class="eg-amount">' + thresholds.symbol + shippingRemaining + thresholds.suffix + '</span> away from <strong>Free Shipping!</strong>';
+        textLeft.innerHTML = '<span class="eg-amount">' + thresholds.symbol + shippingRemaining + thresholds.suffix + '</span> away from <strong>Free Shipping</strong>';
       }
 
       if (giftReached) {
-        textRight.innerHTML = '<strong>Free Gift Item Unlocked!</strong>';
+        textRight.innerHTML = '<strong>Free Gift Item Unlocked</strong>';
       } else {
         var giftRemaining = Math.ceil(thresholds.gift - cartValue);
-        textRight.innerHTML = '<span class="eg-amount">' + thresholds.symbol + giftRemaining + thresholds.suffix + '</span> away from <strong>Free Gift Item!</strong>';
+        textRight.innerHTML = '<span class="eg-amount">' + thresholds.symbol + giftRemaining + thresholds.suffix + '</span> away from <strong>Free Gift Item</strong>';
       }
     }
 
@@ -504,6 +506,14 @@
 
       // Gift Box Progress Bar — inserted first (appears at top)
       announcement.insertAdjacentHTML("afterend", '<div class="eg-ab25-wrap">' + egBuildGiftBoxBar() + egBuildShippingBar() + '</div>');
+
+      // Pre-seed threshold flag: if cart is already at $200+ on page load, don't show modal
+      var initialCartValue = egGetCartValue();
+      var initThresholds = egGetThresholds();
+      if (initialCartValue >= initThresholds.gift) {
+        egWasAboveThreshold = true;
+        console.log("[AB25] Cart already at/above $" + initThresholds.gift + " on init — modal suppressed until next crossing");
+      }
 
       // Initial UI update
       egUpdateAll();

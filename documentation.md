@@ -11,6 +11,13 @@
 | **Countries**    | USA, Canada, UK                                                                            |
 | **Goal**         | Increase AOV and conversion by combining free shipping bar, free gift item modal, and gift box progress bar |
 
+### Variations
+
+| File               | Description                                                        |
+| ------------------ | ------------------------------------------------------------------ |
+| `ab25-variation.js` | **V1 (Original)** — Shipping bar + Free gift modal + Gift box progress bar (3 features) |
+| `ab25-v2.js`        | **V2** — Shipping bar + Free gift modal only (Gift box progress bar removed) |
+
 ---
 
 ## Hypothesis
@@ -21,6 +28,8 @@ If we add an automatic "Free Item Unlocked" popup that appears once the cart rea
 
 ## Architecture Overview
 
+### V1 (`ab25-variation.js`)
+
 The test is a **single IIFE** injected via Varify that manages **3 independent features** in the mini cart:
 
 ```
@@ -30,22 +39,45 @@ IIFE
 └── Feature 3: Gift Box Progress Bar (item-count-based, 4 visual steps)
 ```
 
+### V2 (`ab25-v2.js`)
+
+Simplified version with **2 features** — the Gift Box Progress Bar (Feature 3) has been removed:
+
+```
+IIFE
+├── Feature 1: Shipping + Free Gift Progress Bar (value-based, single bar)
+└── Feature 2: Free Item Unlocked Modal (triggered at $200)
+```
+
+**What was removed in V2:**
+- `egGetQualifyingItemCount()` — qualifying item counter
+- `egBuildGiftBoxBar()` / `egUpdateGiftBoxBar()` — gift box bar build & update functions
+- `stepCheckSVG` — CDN checkmark image reference
+- All `.eg-gift-*` CSS rules and responsive breakpoint styles
+- Gift box bar update call from `egUpdateAll()`
+
 ### Shared Infrastructure
 - `waitForElement()` — polls DOM for selector readiness
-- `XMLHttpRequest.prototype.send` override — detects cart AJAX changes (`/cart.js`)
+- `XMLHttpRequest.prototype.send` override — detects cart AJAX changes (`/cart`)
 - Country/currency detection via `Shopify.currency.active` (or equivalent Shopify window variables)
 - Cart value calculation from mini cart DOM
-- Qualifying item count from mini cart DOM (reuses existing logic)
+- Qualifying item count from mini cart DOM (V1 only — reuses existing logic)
 
 ### Body Class
 Add `EG-AB25-MINICART` to `document.body` when the test initializes (replaces previous `EG-AB16-MINICART`).
 
-### Insertion Points
-Both progress bars are inserted inside `.slidecarthq`, after `.slidecarthq > .announcements`:
-1. **Gift Box Progress Bar** — inserted first (appears at top)
-2. **Shipping + Free Gift Progress Bar** — inserted second (appears below gift box bar)
+### Side Effects
+- Hides the existing `.rewards` element inside the slide cart: `.EG-AB25-MINICART .slidecarthq .rewards { display: none !important; }`
 
-Both bars are kept **separate** as stated in the hypothesis.
+### Insertion Points
+The progress bar(s) are wrapped inside a single `<div class="eg-ab25-wrap">` container, inserted inside `.slidecarthq`, after `.slidecarthq > .announcements`:
+
+**V1:**
+1. **Gift Box Progress Bar** — first child (appears at top)
+2. **Shipping + Free Gift Progress Bar** — second child (appears below gift box bar)
+
+**V2:**
+1. **Shipping + Free Gift Progress Bar** — only child
 
 ---
 
@@ -89,11 +121,11 @@ Read the cart subtotal from the mini cart DOM. The cart footer area contains the
 └─────────────────────────────────────────────────────┘
 ```
 
-- **Bar background:** White with dashed border (`#1C1B1B` 40% opacity, `stroke-dasharray: 2 2`)
-- **Bar fill:** `#54684E` (olive green), rounded left side (`border-radius: 12px`)
+- **Bar background (track):** White with `border: 1px dashed rgba(28,27,27,0.4)`, `overflow: visible`
+- **Bar fill:** `#54684E` (olive green), `border-radius: 12px`, `border: 1px solid #54684E`, positioned with `top: -1px; left: -1px; height: calc(100% + 2px)` to overlap the track border
 - **Bar height:** 24px, `border-radius: 12px` (pill shape)
 - **Overall container background:** `#F4F4F4`
-- **Container height:** ~70px (includes text + bar)
+- **Container height:** content-based (padding `10px 16px 12px` + text + bar)
 
 #### Icons
 - **Truck icon (left end of bar):** Delivery truck SVG stroke icon, color `#54684E` when not achieved, `white` when on filled section
@@ -103,7 +135,8 @@ Read the cart subtotal from the mini cart DOM. The cart footer area contains the
 #### Bar Fill Progression
 The bar fills proportionally based on cart value relative to the **higher threshold** ($200):
 - `fill width = min((cartValue / freeGiftThreshold) * 100, 100)%`
-- The truck icon position is at approximately `(shippingThreshold / giftThreshold) * 100%` of the bar
+- The truck icon position is at `(shippingThreshold / giftThreshold) * 100%` of the bar (UK: fixed at `5%` since shipping is always free)
+- The gift icon is positioned at `96%` of the bar (not 100%, to keep it visually inside the track)
 - **Minimum fill guarantee:** When free shipping is unlocked, the fill extends at least `truckPercent + 10%` past the truck icon position to ensure the truck is fully covered by the green fill
 
 ### Text Above the Bar
@@ -111,12 +144,12 @@ The bar fills proportionally based on cart value relative to the **higher thresh
 #### Two text regions (left and right) above the bar:
 
 **When NEITHER milestone is reached:**
-- Left: `$X till Free Shipping!` (X = shipping threshold - cart value)
-- Right: `Add $Y to get your Free Gift Item!` (Y = gift threshold - cart value)
+- Left: `$X away from Free Shipping!` (X = shipping threshold - cart value)
+- Right: `$Y away from Free Gift Item!` (Y = gift threshold - cart value)
 
 **When FREE SHIPPING is reached but NOT free gift:**
-- Left: `Free Shipping Unlocked!` (with checkmark styling)
-- Right: `Add $Y to get your Free Gift Item!` (Y = gift threshold - cart value)
+- Left: `Free Shipping Unlocked!` (bold)
+- Right: `$Y away from Free Gift Item!` (Y = gift threshold - cart value)
 
 **When BOTH milestones reached (cart >= $200):**
 - Left: `Free Shipping Unlocked!`
@@ -129,10 +162,10 @@ The bar fills proportionally based on cart value relative to the **higher thresh
 ### Text Styling
 - Font family: `AktivGrotesk-Regular` (loaded via CDN TTF `@font-face`)
 - Bold text: `AktivGrotesk-Medium`, `font-weight: 600`
-- Left text (`.eg-shipping-text-left`): `12px`, color `#1C1B1B`
+- Left text (`.eg-shipping-text-left`): `10px`, color `#1C1B1B`
 - Right text (`.eg-shipping-text-right`): `10px`, color `#1C1B1B`
 - Amount values (`.eg-amount`): `AktivGrotesk-Medium`, `font-weight: 600`, `10px`, color `#333333`
-- All CSS properties use `!important` to override Shopify theme styles
+- Progress bar CSS properties use `!important` to override Shopify theme styles; modal CSS largely omits `!important` (only `position`, `inset`, `z-index`, `isolation`, `display` on wrapper/overlay use it)
 
 ### Bar States (matching SVG designs)
 
@@ -140,7 +173,7 @@ The bar fills proportionally based on cart value relative to the **higher thresh
 - Bar partially filled (proportional to cart value)
 - Truck icon: stroke outline in `#54684E`, no checkmark
 - Gift icon: stroke outline in `#54684E`, no checkmark
-- Text: both "till Free Shipping" and "Add $X to get Free Gift Item" shown
+- Text: both "$X away from Free Shipping!" and "$Y away from Free Gift Item!" shown
 
 #### State 2: Free shipping unlocked (`shipping-progress-bar-2.svg`)
 - Bar filled past the truck icon position (~60% of bar)
@@ -160,10 +193,11 @@ The bar fills proportionally based on cart value relative to the **higher thresh
 ## Feature 2: Free Item Unlocked Modal
 
 ### Trigger Conditions
-- Cart value **crosses** from below **$200** to at/above **$200** in local currency (USD/CAD/GBP)
+- Cart value **crosses** from below **$200** to at/above **$200** in local currency (USD/CAD/GBP) **during the current session**
 - Modal appears **0.5 seconds** after the threshold is crossed
-- Uses **edge detection** (transition-based), not a one-time session flag — the modal re-triggers every time the cart crosses the $200 boundary
-- Triggered by cart update (item add/quantity change that pushes value over $200), page reload with cart already at $200+, or any XHR `/cart` response
+- Uses **edge detection** (transition-based) with **initial state seeding** — `egWasAboveThreshold` is pre-set to `true` on page load if the cart is already at $200+, so the modal only fires on an in-session crossing
+- Triggered by cart update (item add/quantity change that pushes value over $200) or any XHR `/cart` response
+- **NOT triggered** on page reload when the cart is already at $200+ (the initial state seed prevents this)
 
 ### Modal Design (from `pick-your-product.png`)
 
@@ -232,7 +266,7 @@ document.body
 - `display: none` by default → `display: block` when `.eg-modal-open` class is added
 - `pointer-events: none` by default → `pointer-events: auto` when open
 
-**Visibility toggling:** Uses `display: none` / `display: block` via the `.eg-modal-open` class (not opacity transitions), ensuring the modal is fully removed from the layout when hidden.
+**Visibility toggling:** The modal DOM is **created fresh** each time `egShowModal()` is called and **removed from the DOM** on close (after a 300ms delay). The `.eg-modal-open` class toggles `display: block` for the brief lifespan of the element. There is no persistent modal element in the DOM.
 
 **Close handling:** Uses `data-eg-modal-close` attribute on interactive elements (overlay, close button, secondary action) with event delegation via `closest("[data-eg-modal-close]")` on the wrapper's click handler. Also supports Escape key.
 
@@ -241,18 +275,20 @@ document.body
 - Clicking the overlay, `X` button, or "Continue To Checkout" closes the modal (via `data-eg-modal-close` attribute)
 - Pressing Escape key closes the modal
 - Clicking "Pick Your Free Item" navigates to the clearance collection URL
-- **Re-triggerable:** Uses edge detection (`egWasAboveThreshold` flag) — modal shows every time cart crosses from below $200 to at/above $200
+- **Re-triggerable within session:** Uses edge detection (`egWasAboveThreshold` flag) — modal shows when cart crosses from below $200 to at/above $200 during the session
 - If user closes modal, decreases below $200, then increases back to $200 — modal **will** re-trigger
-- On page reload with cart already at $200+ — modal **will** show (since `egWasAboveThreshold` starts as `false`)
+- On page reload with cart already at $200+ — modal **will NOT** show (initial state seeding sets `egWasAboveThreshold = true` before the first update)
 - `egModalOpen` flag prevents duplicate modals while one is already visible
 - **Debug helper:** In debug mode (`debug = 1`), `window.__AB25_showModal()` is exposed — resets the `egModalOpen` flag and forces the modal to show for testing
 
 ---
 
-## Feature 3: Gift Box Progress Bar
+## Feature 3: Gift Box Progress Bar (V1 only — removed in V2)
 
 ### Purpose
 A stepped progress bar at the top of the mini cart that tracks qualifying item count and rewards users with a "Limited Edition Ramadan Box" at 4+ items. **Visual only** — no auto-add to cart; the Nominal team handles fulfillment on the backend for qualifying orders.
+
+> **Note:** This feature exists only in `ab25-variation.js` (V1). It was removed in `ab25-v2.js` (V2).
 
 ### Qualifying Item Count Logic
 Reuse the existing logic from `gift-box-progress-bar.js`:
@@ -270,15 +306,16 @@ Reuse the existing logic from `gift-box-progress-bar.js`:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Add X more items to get your Limited Edition Box!                  │  ← headline
-│                                                                     │
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────────────────┐   │
 │  │ ✓ 1 item │ │  2 items │ │  3 items │ │ Limited Edition     │   │  ← 4 step boxes
 │  │          │ │          │ │          │ │ Ramadan Box         │   │
 │  └──────────┘ └──────────┘ └──────────┘ └─────────────────────┘   │
-│                                                                     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
+
+#### Container Styling
+- Background: `#0000000D` (black at ~5% opacity)
+- Padding: `12px 8px 12px 12px` (asymmetric left/right)
 
 #### Step Box Dimensions & Styling
 - Each box: equal width (`flex: 1`, ~25% of container)
@@ -318,15 +355,7 @@ Reuse the existing logic from `gift-box-progress-bar.js`:
 
 ### Headline Text
 
-| State         | Headline Copy                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| 0 items       | `Add 4 items to get your Limited Edition Box!`                                                  |
-| 1 item        | `Add 3 more items to get your Limited Edition Box!`                                             |
-| 2 items       | `Add 2 more items to get your Limited Edition Box!`                                             |
-| 3 items       | `Add 1 more item to get your Limited Edition Box!`                                              |
-| 4+ items      | `You'll receive the Limited Edition Box!`                                                       |
-
-- "X more items" and "Limited Edition Box!" should be highlighted/bold (use `<strong>` with highlight class)
+**Not implemented** — The gift box bar has no headline text above the steps. Only the 4 step boxes are rendered.
 
 ### Step Labels
 
@@ -349,21 +378,37 @@ Reuse the existing logic from `gift-box-progress-bar.js`:
 ## Shared: Cart Change Detection
 
 ### XMLHttpRequest Override
-Intercept all XHR requests. When a response URL includes `/cart.js`, trigger UI updates for all three features:
+Intercept all XHR requests. When a response URL includes `/cart`, trigger UI updates (matches `/cart`, `/cart/add.js`, `/cart/update.js`, `/cart/change.js`, etc.):
 
+**V1:**
 ```
-On cart change (/cart.js response):
+On cart change (/cart response):
   1. Update Gift Box Progress Bar (item count)
   2. Update Shipping + Free Gift Progress Bar (cart value)
   3. Check if $200 threshold crossed → trigger modal (Feature 2)
 ```
 
+**V2:**
+```
+On cart change (/cart response):
+  1. Update Shipping + Free Gift Progress Bar (cart value)
+  2. Check if $200 threshold crossed → trigger modal (Feature 2)
+```
+
 ### Update Sequence
+After XHR `/cart` detection, a **300ms delay** (`setTimeout(egUpdateAll, 300)`) allows the DOM to settle before:
+
+**V1:**
 1. Read current qualifying item count from DOM
 2. Read current cart subtotal from DOM
 3. Update Gift Box Progress Bar UI
 4. Update Shipping Progress Bar UI + text
 5. If cart value crossed from below $200 to at/above $200 → wait 0.5s → show modal
+
+**V2:**
+1. Read current cart subtotal from DOM
+2. Update Shipping Progress Bar UI + text
+3. If cart value crossed from below $200 to at/above $200 → wait 0.5s → show modal
 
 ---
 
@@ -372,15 +417,15 @@ On cart change (/cart.js response):
 ### Class Naming Convention
 All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB test):
 - `eg-ab25-wrap` — outer wrapper for the entire test
-- `eg-gift-progress` — gift box progress bar container
-- `eg-gift-steps` — flexbox row of 4 step boxes
-- `eg-gift-step` — individual step box
-- `eg-gift-step-first` — first step (left edge)
-- `eg-gift-step-last` — last step (right edge, "Limited Edition Ramadan Box")
-- `eg-gift-step-active` — filled step state (green bg)
-- `eg-gift-step-check` — checkmark image container (steps 1-3 only)
-- `eg-gift-step-label` — text label inside steps 1-3
-- `eg-gift-step-last-text` — text label inside step 4 (8px, bold when active)
+- `eg-gift-progress` — gift box progress bar container (V1 only)
+- `eg-gift-steps` — flexbox row of 4 step boxes (V1 only)
+- `eg-gift-step` — individual step box (V1 only)
+- `eg-gift-step-first` — first step (left edge) (V1 only)
+- `eg-gift-step-last` — last step (right edge, "Limited Edition Ramadan Box") (V1 only)
+- `eg-gift-step-active` — filled step state (green bg) (V1 only)
+- `eg-gift-step-check` — checkmark image container (steps 1-3 only) (V1 only)
+- `eg-gift-step-label` — text label inside steps 1-3 (V1 only)
+- `eg-gift-step-last-text` — text label inside step 4 (8px, bold when active) (V1 only)
 - `eg-shipping-bar` — shipping progress bar container
 - `eg-shipping-fill` — the filled portion of the shipping bar
 - `eg-shipping-text` — text area above shipping bar
@@ -389,7 +434,8 @@ All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB 
 - `eg-shipping-track` — the track/rail of the progress bar
 - `eg-shipping-truck` — truck icon
 - `eg-shipping-gift` — gift icon
-- `eg-shipping-icon-badge` — checkmark badge overlay on icons
+- `eg-shipping-icon-badge` — checkmark badge overlay on icons (`display: none` by default)
+- `eg-visible` — toggled on `eg-shipping-icon-badge` to show the checkmark badge (`display: block`)
 - `eg-modal-wrap` — outer modal wrapper (appended to `document.body`, escapes slide cart stacking context)
 - `eg-modal-open` — active state class on `eg-modal-wrap` (toggles `display: block` + `pointer-events: auto`)
 - `eg-modal-overlay` — modal backdrop (sibling of card, inside wrapper)
@@ -410,13 +456,25 @@ All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB 
 | Border inactive | `#1C1B1B` 40% | Dashed borders on inactive steps/bar       |
 | Overlay         | `rgba(0,0,0,0.5)` | Modal backdrop                        |
 
+### CSS Transitions
+- Gift box step active state: `transition: background 0.4s ease` (V1 only)
+- Shipping bar fill: `transition: width 0.4s ease`
+- Modal CTA button: `transition: opacity 0.2s` (hover reduces to `opacity: 0.9`)
+
 ### Responsive Behavior
 - The mini cart is already responsive (slide-out panel)
-- Both progress bars should be **full-width** within the cart panel
-- Gift box steps: flexbox with equal width distribution
+- Progress bar(s) should be **full-width** within the cart panel
+- Gift box steps: flexbox with equal width distribution (V1 only)
 - Shipping bar: relative positioning for icons and fill
-- Modal: centered, max-width ~90% on mobile, fixed width on desktop
+- Modal: centered, `max-width: 360px`, `width: 90%`
 - Text should wrap properly on narrow screens
+
+#### `@media (max-width: 380px)` breakpoint:
+- Gift box container padding: `12px 8px` (V1 only)
+- Checkmark images: `10x10px` (down from 12x12px) (V1 only)
+- Step 4 text: `7px` (down from 8px) (V1 only)
+- Step labels remain `10px` (V1 only)
+- Shipping text sizes remain `10px`
 
 ---
 
@@ -427,11 +485,11 @@ All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB 
 - [x] Implement `waitForElement()` helper
 - [x] Implement country/currency detection using Shopify variables
 - [x] Implement cart value reader (parse subtotal from DOM)
-- [x] Implement qualifying item counter (reuse existing logic)
+- [x] Implement qualifying item counter (reuse existing logic) — V1 only
 - [x] Set up `XMLHttpRequest.prototype.send` override
 - [x] Add body class `EG-AB25-MINICART`
 
-### Phase 2: Gift Box Progress Bar (Feature 3)
+### Phase 2: Gift Box Progress Bar (Feature 3) — V1 only
 - [x] Create HTML template for 4-step progress bar
 - [x] Style inactive steps (rectangular, `1px dashed rgba(28,27,27,0.4)` border, white bg)
 - [x] Style active steps (green fill, white text, CDN checkmark image)
@@ -481,16 +539,18 @@ All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB 
 
 | File                              | Purpose                                           |
 | --------------------------------- | ------------------------------------------------- |
+| `ab25-variation.js`               | V1 implementation — all 3 features                 |
+| `ab25-v2.js`                      | V2 implementation — shipping bar + modal only      |
 | `hypothesis`                      | Full test specification and business rules         |
 | `gift-box-progress-bar.js`        | Previous AB test code — patterns and logic to reuse |
 | `local html`                      | Current mini cart HTML structure                   |
 | `full html`                       | Full page HTML for context                         |
 | `css figma`                       | Figma CSS export for styling reference             |
-| `box-progress-bar-0.svg`          | Gift box bar — 0 items (all empty)                 |
-| `box-progress-bar-1.svg`          | Gift box bar — 1 item filled                       |
-| `box-progress-bar-2.svg`          | Gift box bar — 2 items filled                      |
-| `box-progress-bar-3.svg`          | Gift box bar — 3 items filled                      |
-| `box-progress-bar-4.svg`          | Gift box bar — all 4 filled (complete)             |
+| `box-progress-bar-0.svg`          | Gift box bar — 0 items (all empty) (V1 only)       |
+| `box-progress-bar-1.svg`          | Gift box bar — 1 item filled (V1 only)             |
+| `box-progress-bar-2.svg`          | Gift box bar — 2 items filled (V1 only)            |
+| `box-progress-bar-3.svg`          | Gift box bar — 3 items filled (V1 only)            |
+| `box-progress-bar-4.svg`          | Gift box bar — all 4 filled (complete) (V1 only)   |
 | `shipping-progress-bar-1.svg`     | Shipping bar — early progress                      |
 | `shipping-progress-bar-2.svg`     | Shipping bar — free shipping unlocked              |
 | `shipping-progress-bar-complete.svg` | Shipping bar — fully complete                   |
@@ -503,22 +563,26 @@ All classes prefixed with `eg-` to avoid conflicts (consistent with previous AB 
 
 ## Key Technical Decisions
 
-1. **Single IIFE** — All 3 features in one script for simplicity and shared infrastructure
+1. **Single IIFE** — V1: all 3 features in one script; V2: 2 features (gift box bar removed)
 2. **Shopify vars for currency** — `Shopify.currency.active` for reliable country detection
 3. **$200 in local currency** — The free gift threshold is $200 in whatever currency the user is browsing in
-4. **Visual-only gift box** — No auto-add to cart; Nominal team handles fulfillment for 4+ item orders
-5. **Edge-detection modal** — Uses `egWasAboveThreshold` flag for transition-based triggering (below → above $200). Modal re-triggers every time the cart crosses the threshold, including on page reload
+4. **Visual-only gift box** — No auto-add to cart; Nominal team handles fulfillment for 4+ item orders (V1 only)
+5. **Edge-detection modal with initial state seeding** — Uses `egWasAboveThreshold` flag for transition-based triggering (below → above $200). On init, the flag is pre-seeded to `true` if the cart is already at $200+, so the modal only fires on in-session crossings (not on page reload with an existing $200+ cart)
 6. **XHR override** — Same pattern as previous test for detecting cart changes
-7. **Separate bars** — Shipping bar and gift box bar are independent UI components
-8. **4 visual boxes** — 3 item-count steps + 1 text reward step (matches SVG designs)
-9. **All steps green (#54684E)** — No gold color on completion (changed from previous test)
+7. **Bars in shared wrapper** — V1: both bars are children of a single `.eg-ab25-wrap` container; V2: shipping bar only
+8. **4 visual boxes** — 3 item-count steps + 1 text reward step (V1 only)
+9. **All steps green (#54684E)** — No gold color on completion (V1 only)
 10. **0.5s delay** — Modal appears 500ms after cart crosses $200 threshold
-11. **`!important` on all CSS** — Required to override Shopify theme's high-specificity global styles
-12. **Rectangular gift box steps** — No border-radius (matches Figma mockups), unlike previous AB16 pill shape
-13. **No checkmark on step 4** — The "Limited Edition Ramadan Box" step shows only text (bold 700 when active), no checkmark icon
-14. **CDN checkmark image** — Steps 1-3 use `<img>` tag referencing Shopify CDN SVG (`checkmark.svg`) instead of inline SVG
-15. **Font stack** — `"Instrument Sans"` for gift box step labels, `AktivGrotesk-Regular`/`AktivGrotesk-Medium` for shipping text (loaded via `@font-face` TTF from Shopify CDN)
+11. **`!important` on progress bar CSS** — Required to override Shopify theme's high-specificity global styles (modal CSS largely omits `!important`)
+12. **Rectangular gift box steps** — No border-radius (V1 only)
+13. **No checkmark on step 4** — The "Limited Edition Ramadan Box" step shows only text (V1 only)
+14. **CDN checkmark image** — Steps 1-3 use `<img>` tag referencing Shopify CDN SVG (V1 only)
+15. **Font stack** — V1: `"Instrument Sans"` for gift box step labels + `AktivGrotesk` for shipping text; V2: `AktivGrotesk` only
 16. **Checkmark badge redesign** — Icon milestone badges use 14x14px green circles (`#54684E` fill, white border, white checkmark stroke) instead of small white circles, positioned `top: -6px; right: -6px`
 17. **Minimum fill overshoot** — When shipping is unlocked, the bar fill is guaranteed to extend at least `truckPercent + 10%` so the truck icon is fully covered by the green fill area
-18. **AB18 wrapper pattern for modal** — The slide cart (`#slidecarthq`) uses a CSS `transform` that creates a new stacking context, trapping `position: fixed` children. The modal uses a 3-layer wrapper pattern (`.eg-modal-wrap` → `.eg-modal-overlay` + `.eg-modal-card`) appended directly to `document.body` with `z-index: 2147483647`, `isolation: isolate`, and `display:none`/`display:block` toggling to reliably appear above all Shopify layers
-19. **Debug helper for modal testing** — `window.__AB25_showModal()` resets the `egModalOpen` flag and forces the modal to display, useful for QA testing
+18. **AB18 wrapper pattern for modal** — The slide cart (`#slidecarthq`) uses a CSS `transform` that creates a new stacking context, trapping `position: fixed` children. The modal is created fresh each time and appended directly to `document.body` using a 3-layer wrapper pattern (`.eg-modal-wrap` → `.eg-modal-overlay` + `.eg-modal-card`) with `z-index: 2147483647` and `isolation: isolate`. On close, the DOM element is removed after 300ms
+19. **No gift box headline** — The gift box progress bar has no headline text above the steps (V1 only)
+20. **300ms XHR update delay** — After detecting a `/cart` XHR response, updates are delayed 300ms to allow the DOM to settle
+21. **Broad XHR matching** — The interceptor matches any URL containing `/cart` (not just `/cart.js`), catching `/cart/add.js`, `/cart/update.js`, `/cart/change.js`, etc.
+22. **Debug helper for modal testing** — `window.__AB25_showModal()` resets the `egModalOpen` flag and forces the modal to display, useful for QA testing
+23. **V2 created** — Stripped-down version removing the Gift Box Progress Bar (Feature 3) to test shipping bar + modal independently
